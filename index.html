@@ -1,0 +1,724 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>XSafeNet | Road Safety Digital Twin</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Three.js module imports -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body>
+
+<header class="topbar">
+
+    <!-- XSafeNet Logo -->
+    <div class="brand">
+
+        <span class="brand-mark car-brand">
+
+            <svg viewBox="0 0 64 64" aria-label="XSafeNet car logo">
+
+                <circle cx="32" cy="32" r="29"
+                        fill="#111b22"
+                        stroke="#31e6a0"
+                        stroke-width="2.5"/>
+
+                <path d="M12 37 L17 29 Q19 26 24 25
+                         L39 25 Q44 26 47 31
+                         L53 36 L53 43 L11 43 Z"
+                      fill="#31e6a0"/>
+
+                <path d="M22 28 L39 28 L44 35 L18 35 Z"
+                      fill="#172b34"/>
+
+                <circle cx="21" cy="43" r="5"
+                        fill="#101820"
+                        stroke="#dce9ef"
+                        stroke-width="2"/>
+
+                <circle cx="44" cy="43" r="5"
+                        fill="#101820"
+                        stroke="#dce9ef"
+                        stroke-width="2"/>
+
+            </svg>
+
+        </span>
+
+        <div>
+            <b>XSAFENET</b>
+            <small>AI ROAD SAFETY DIGITAL TWIN</small>
+        </div>
+
+    </div>
+
+
+    <!-- Navigation -->
+    <nav class="main-nav">
+    <button type="button" class="nav-item active" id="navDrive">
+        DRIVE
+    </button>
+
+    <button type="button" class="nav-item" id="navDashboard">
+        RISK MONITOR
+    </button>
+
+    <button type="button" class="nav-item" id="navSystem">
+        SYSTEM
+    </button>
+</nav>
+
+
+    <!-- Live Status -->
+    <div class="live">
+
+        <i></i>
+
+        LIVE SIMULATION
+
+        <span id="clock">--:--:--</span>
+
+    </div>
+
+</header>
+
+
+<main class="stage">
+    
+
+    <!-- THREE.JS DIGITAL TWIN SCENE -->
+    <div id="three-container"></div>
+
+
+    <!-- ENVIRONMENT INFORMATION -->
+    <section class="environment-card glass">
+
+        <div class="eyebrow">
+            <i class="green-dot"></i>
+            ENVIRONMENT · DIGITAL TWIN
+        </div>
+
+        <strong id="environmentName">CITY ROAD</strong>
+
+        <span id="environmentSub">
+            Urban traffic corridor
+        </span>
+
+    </section>
+
+
+    <!-- Scene Status -->
+    <div class="scene-code glass">
+
+        <i></i>
+
+        DIGITAL TWIN · DEMO MODE
+
+    </div>
+
+
+    <!-- ROAD ENVIRONMENTS -->
+    <div class="environment-tabs glass"
+         aria-label="Road environment">
+
+        <button class="env-btn active" data-env="city">
+            City
+        </button>
+
+        <button class="env-btn" data-env="village">
+            Village
+        </button>
+
+        <button class="env-btn" data-env="mountain">
+            Mountain
+        </button>
+
+        <button class="env-btn" data-env="hill">
+            Hill station
+        </button>
+
+    </div>
+
+
+    <!-- CAMERA MODES -->
+    <div class="camera-switch glass">
+
+        <span>VIEW MODE</span>
+
+        
+<button class="camera-btn active" data-camera="outside">
+    EXTERIOR
+</button>
+
+<button class="camera-btn" data-camera="inside">
+    INTERIOR INSPECTION
+</button>
+
+<button class="camera-btn" data-camera="driver">
+    DRIVER COCKPIT
+</button>
+
+
+    </div>
+
+
+    <!-- ROAD CONDITION MONITOR -->
+    <div class="left-status glass">
+
+        <div class="status-heading">
+
+            ROAD CONDITION
+
+            <span id="roadStatus"
+                  class="status-pill warning">
+                MODERATE
+            </span>
+
+        </div>
+
+
+        <!-- Pothole Counter -->
+        <div class="detected-row">
+
+            <span class="detect-symbol pothole-symbol">●</span>
+
+            <span>
+                <b id="potholeCount">00</b>
+                <small>POTHOLES</small>
+            </span>
+
+        </div>
+
+
+        <!-- Road Crack Counter -->
+        <div class="detected-row">
+
+            <span class="detect-symbol crack-symbol">⌁</span>
+
+            <span>
+                <b id="crackCount">00</b>
+                <small>ROAD CRACKS</small>
+            </span>
+
+        </div>
+
+
+        <!-- Vehicle Counter -->
+        <div class="detected-row">
+
+            <span class="detect-symbol vehicle-symbol">▰</span>
+
+            <span>
+                <b id="vehicleCount">00</b>
+                <small>VEHICLES ENCOUNTERED</small>
+            </span>
+
+        </div>
+
+
+        <!-- Distance Travelled -->
+        <div class="detected-row">
+
+            <span class="detect-symbol">↗</span>
+
+            <span>
+                <b id="distanceValue">0.00 km</b>
+                <small>DISTANCE TRAVELLED</small>
+            </span>
+
+        </div>
+
+
+        <div class="detection-note">
+
+            <i class="green-dot"></i>
+
+            Continuous road monitoring
+
+        </div>
+
+    </div>
+
+
+    <!-- VEHICLE TELEMETRY -->
+    <div class="bottom-metrics">
+
+
+        <!-- Vehicle Speed -->
+        <div class="metric glass">
+
+            <small>VEHICLE SPEED</small>
+
+            <strong id="speedValue">
+                42 <em>KM/H</em>
+            </strong>
+
+            <div class="meter">
+                <i id="speedMeter"></i>
+            </div>
+
+        </div>
+
+
+        <!-- Weather -->
+        <div class="metric glass">
+
+            <small>WEATHER</small>
+
+            <strong id="weatherValue">CLEAR</strong>
+
+            <span id="visibilityValue">
+                Visibility 10 km
+            </span>
+
+        </div>
+
+
+        <!-- Road Surface -->
+        <div class="metric glass">
+
+            <small>ROAD SURFACE</small>
+
+            <strong id="surfaceValue">ASPHALT</strong>
+
+            <span id="surfaceSub">
+                Dry · urban road
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <!-- PREDICTIVE RISK MONITOR -->
+    <div class="risk-card glass">
+
+        <div class="risk-top">
+
+            <div>
+                <small>AEMRF-NET</small>
+                <b>OVERALL RISK SCORE</b>
+            </div>
+
+            <span id="riskLevel"
+                  class="risk-badge medium">
+                MODERATE
+            </span>
+
+        </div>
+
+
+        <div class="risk-score">
+
+            <strong id="riskValue">46</strong>
+
+            <span>/ 100</span>
+
+            <div class="risk-gauge">
+                <i id="riskMeter"></i>
+            </div>
+
+        </div>
+
+
+        <!-- Risk Breakdown -->
+        <div class="risk-breakdown">
+
+            <div>
+                <span>Road risk</span>
+                <b id="roadRiskValue">55</b>
+            </div>
+
+            <div>
+                <span>Weather risk</span>
+                <b id="weatherRiskValue">10</b>
+            </div>
+
+            <div>
+                <span>Vehicle risk</span>
+                <b id="vehicleRiskValue">25</b>
+            </div>
+
+        </div>
+
+
+        <div class="risk-action">
+
+            <i class="amber-dot"></i>
+
+            <span id="riskAction">
+                Reduce speed and monitor road surface
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <!-- UPCOMING ROAD HAZARD ALERT -->
+    <div class="hazard-banner glass" id="hazardBanner">
+
+        <span class="alert-icon">!</span>
+
+        <div>
+
+            <b id="hazardTitle">
+                POTHOLE DETECTED AHEAD
+            </b>
+
+            <small id="hazardDescription">
+                Hazard located in the vehicle path · simulated detection
+            </small>
+
+        </div>
+
+        <span class="distance" id="hazardDistance">
+            24 m
+        </span>
+
+    </div>
+
+
+    <!-- SIMULATION CONTROLS -->
+    <div class="bottom-controls glass">
+
+
+        <button id="startBtn" class="control-primary">
+            ▶ START
+        </button>
+
+
+        <button id="pauseBtn">
+            Ⅱ PAUSE
+        </button>
+
+
+        <button id="resetBtn">
+            ↻ RESET
+        </button>
+        <button id="testVoiceBtn" type="button">
+    🔊 TEST VOICE ALERT
+</button>
+
+
+        <!-- Weather Selection -->
+        <label class="control-select">
+
+            WEATHER
+
+            <select id="weatherSelect">
+
+                <option value="clear">Clear</option>
+
+                <option value="rain">Rain</option>
+
+                <option value="fog">Fog</option>
+
+                <option value="night">Night</option>
+
+            </select>
+
+        </label>
+
+
+        <!-- Speed Control -->
+        <label class="speed-control">
+
+            SPEED
+
+            <input
+                id="speedSlider"
+                type="range"
+                min="0"
+                max="100"
+                value="42"
+            >
+
+            <b id="speedSliderValue">42</b>
+
+        </label>
+
+
+        <button id="scanBtn">
+            ⌕ RESCAN ROAD
+        </button>
+
+    </div>
+
+
+
+<!-- RISK MONITOR DASHBOARD -->
+<section id="riskMonitorView" class="risk-monitor-view" hidden>
+
+    <!-- HEADER -->
+    <div class="risk-dashboard-header">
+
+        <div class="risk-brand">
+            <span class="risk-title-icon">🛡️</span>
+
+            <div>
+                <span class="risk-eyebrow">
+                    XSAFENET · PREDICTIVE INTELLIGENCE
+                </span>
+
+                <h1>RISK MONITOR</h1>
+
+                <p>Real-time vehicle and road safety analysis</p>
+            </div>
+        </div>
+
+        <div class="monitor-status">
+            <i></i>
+            <span id="monitorStatus">WAITING FOR JOURNEY</span>
+        </div>
+
+    </div>
+
+
+    <!-- MAIN RISK DASHBOARD -->
+    <div class="risk-dashboard-grid">
+
+        <!-- OVERALL RISK -->
+        <div class="risk-overview-panel">
+
+            <span class="panel-label">
+                🛡️ OVERALL JOURNEY RISK
+            </span>
+
+            <div class="large-risk-score">
+                <strong id="monitorRiskScore">0</strong>
+                <span>/ 100</span>
+            </div>
+
+            <div class="large-risk-bar">
+                <i id="monitorRiskBar"></i>
+            </div>
+
+            <h2 id="monitorRiskLevel">NO DATA</h2>
+
+            <p id="monitorRiskMessage">
+                Start driving to begin predictive risk assessment.
+            </p>
+
+            <div class="risk-scale">
+                <span>🟢 LOW</span>
+                <span>🟡 MODERATE</span>
+                <span>🟠 HIGH</span>
+                <span>🔴 CRITICAL</span>
+            </div>
+
+        </div>
+
+
+        <!-- RISK FACTORS -->
+        <div class="risk-factor-panel">
+
+            <span class="panel-label">
+                📊 RISK FACTOR ANALYSIS
+            </span>
+
+            <div class="factor-row">
+
+                <span class="factor-name">🛣️ Road Risk</span>
+
+                <strong id="monitorRoadRisk">0</strong>
+
+                <div class="factor-track">
+                    <i id="monitorRoadBar"></i>
+                </div>
+
+            </div>
+
+            <div class="factor-row">
+
+                <span class="factor-name">🌦️ Weather Risk</span>
+
+                <strong id="monitorWeatherRisk">0</strong>
+
+                <div class="factor-track">
+                    <i id="monitorWeatherBar"></i>
+                </div>
+
+            </div>
+
+            <div class="factor-row">
+
+                <span class="factor-name">🚗 Vehicle Risk</span>
+
+                <strong id="monitorVehicleRisk">0</strong>
+
+                <div class="factor-track">
+                    <i id="monitorVehicleBar"></i>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- JOURNEY STATISTICS -->
+        <div class="journey-panel">
+
+            <span class="panel-label">
+                📍 JOURNEY STATISTICS
+            </span>
+
+            <div class="journey-stat">
+                <span>📍 Distance travelled</span>
+                <strong id="monitorDistance">0.00 km</strong>
+            </div>
+
+            <div class="distance-graph-card">
+
+                <div class="distance-graph-heading">
+                    <span>DISTANCE PROGRESS</span>
+                    <span class="graph-live">● LIVE</span>
+                </div>
+
+                <div class="distance-chart" id="journeyDistanceGraph">
+                    <div class="chart-empty">
+                        Waiting for journey data...
+                    </div>
+                </div>
+
+                <div class="distance-graph-footer">
+                    <span>Journey distance</span>
+                    <strong id="distanceProgress">0.00 km</strong>
+                </div>
+
+            </div>
+
+            <div class="journey-stat">
+                <span>🕳️ Potholes detected</span>
+                <strong id="monitorPotholes">0</strong>
+            </div>
+
+            <div class="journey-stat">
+                <span>〰️ Road cracks detected</span>
+                <strong id="monitorCracks">0</strong>
+            </div>
+
+            <div class="journey-stat">
+                <span>🚘 Vehicles encountered</span>
+                <strong id="monitorVehicles">0</strong>
+            </div>
+
+        </div>
+
+
+        <!-- AI SAFETY RECOMMENDATION -->
+        <div class="recommendation-panel">
+
+            <span class="panel-label">
+                🤖 AI SAFETY RECOMMENDATION
+            </span>
+
+            <h2 id="monitorRecommendationTitle">
+                Waiting for road analysis
+            </h2>
+
+            <p id="monitorRecommendation">
+                Start the driving simulation to receive safety recommendations.
+            </p>
+
+            <div class="voice-alert-area">
+
+    <span>🔊 VOICE SAFETY ALERTS</span>
+
+    <button
+        type="button"
+        id="enableVoiceAlerts"
+        class="voice-alert-button">
+        ENABLE VOICE ALERTS
+    </button>
+
+    <span id="voiceStatus">VOICE ALERTS: OFF</span>
+
+</div>
+
+        </div>
+
+    </div>
+
+
+    <!-- RISK HISTORY -->
+    <div class="risk-history-panel">
+
+        <div class="history-heading">
+
+            <div>
+                <span class="panel-label">
+                    📈 RISK HISTORY
+                </span>
+
+                <h2>Journey Risk Trend</h2>
+            </div>
+
+            <span id="historyStatus">LIVE MONITORING</span>
+
+        </div>
+
+        <div class="risk-chart" id="riskChart">
+
+            <div class="chart-empty">
+                Risk history will appear when driving begins.
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- JOURNEY COMPLETION -->
+    <div class="final-report-panel">
+
+        <div>
+
+            <span class="panel-label">
+                🏁 JOURNEY COMPLETION
+            </span>
+
+            <h2 id="tripReportTitle">
+                Journey in progress
+            </h2>
+
+            <p id="tripReportMessage">
+                Complete your journey to generate the final risk report.
+            </p>
+
+        </div>
+
+        <button
+            type="button"
+            id="endTripBtn"
+            class="end-trip-button">
+            END TRIP
+        </button>
+
+    </div>
+
+</section>
+
+</main>
+
+<!-- XSafeNet Three.js driving simulation -->
+<script type="module" src="./js/script.js"></script>
+
+<!-- XSafeNet automatic voice alert system -->
+<script type="module" src="./js/voice-alert.js"></script>
+
+</body>
+</html>

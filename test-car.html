@@ -1,0 +1,636 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XSafeNet - SUV Interior Viewer</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #101820;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+
+        #viewer {
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #controls {
+            position: fixed;
+            top: 18px;
+            left: 18px;
+            z-index: 10;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            max-width: calc(100vw - 36px);
+        }
+
+        button {
+            border: 1px solid #354c5b;
+            background: #172630;
+            color: white;
+            padding: 12px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #168bd0;
+        }
+
+        #status {
+            position: fixed;
+            left: 18px;
+            bottom: 18px;
+            z-index: 10;
+            padding: 12px;
+            background: #172630;
+            border-radius: 8px;
+            font-size: 13px;
+            max-width: calc(100vw - 36px);
+        }
+    </style>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body>
+
+    <div id="controls">
+        <button id="allBtn">FULL SUV</button>
+        <button id="interiorBtn">INTERIOR INSPECTION</button>
+        <button id="driverBtn">DRIVER COCKPIT</button>
+        <button id="resetBtn">RESET CAMERA</button>
+    </div>
+
+    <div id="viewer"></div>
+
+    <div id="status">Loading luxury SUV model...</div>
+
+    <script type="module">
+
+        import * as THREE from "three";
+        import { OrbitControls } from
+            "three/addons/controls/OrbitControls.js";
+        import { GLTFLoader } from
+            "three/addons/loaders/GLTFLoader.js";
+
+        const container = document.getElementById("viewer");
+        const status = document.getElementById("status");
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x26343d);
+
+        const camera = new THREE.PerspectiveCamera(
+            50,
+            window.innerWidth / window.innerHeight,
+            0.1,
+            1000
+        );
+
+        camera.position.set(5, 3, 7);
+
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true
+        });
+
+        renderer.setSize(
+            window.innerWidth,
+            window.innerHeight
+        );
+
+        renderer.setPixelRatio(
+            Math.min(window.devicePixelRatio, 2)
+        );
+
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+
+        renderer.shadowMap.enabled = true;
+
+        container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(
+            camera,
+            renderer.domElement
+        );
+
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.target.set(0, 1, 0);
+        controls.minDistance = 1;
+        controls.maxDistance = 30;
+
+        // Lighting
+        scene.add(
+            new THREE.HemisphereLight(
+                0xffffff,
+                0x52606b,
+                2.5
+            )
+        );
+
+        const mainLight = new THREE.DirectionalLight(
+            0xffffff,
+            3
+        );
+
+        mainLight.position.set(5, 10, 8);
+        scene.add(mainLight);
+
+        const fillLight = new THREE.DirectionalLight(
+            0xb5dfff,
+            1.5
+        );
+
+        fillLight.position.set(-7, 4, -5);
+        scene.add(fillLight);
+
+        // Ground
+        // ROAD AHEAD OF THE SUV
+const roadMaterial = new THREE.MeshStandardMaterial({
+    color: 0x292d32,
+    roughness: 0.95
+});
+
+const road = new THREE.Mesh(
+    new THREE.PlaneGeometry(6, 100),
+    roadMaterial
+);
+
+road.rotation.x = -Math.PI / 2;
+road.position.set(0, 0.015, 35);
+scene.add(road);
+
+// Road centre markings
+const roadLineMaterial = new THREE.MeshStandardMaterial({
+    color: 0xf4f0d8
+});
+
+for (let i = 0; i < 15; i++) {
+
+    const line = new THREE.Mesh(
+        new THREE.BoxGeometry(0.09, 0.015, 2),
+        roadLineMaterial
+    );
+
+    line.position.set(0, 0.03, 5 + i * 5);
+    scene.add(line);
+}
+        const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(100, 100),
+            new THREE.MeshStandardMaterial({
+                color: 0x303b42,
+                roughness: 0.9
+            })
+        );
+
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.05;
+        scene.add(ground);
+
+        let suvModel = null;
+        let modelMaterials = [];
+
+        const interiorNames = new Set([
+            "skin",
+            "carpet",
+            "headliner",
+            "seat_cream",
+            "seat_insert_cream",
+            "wood",
+            "screens",
+            "screen_edge",
+            "speaker",
+            "belt",
+            "belt_red",
+            "pedal"
+        ]);
+
+        function isInteriorMaterial(material) {
+
+    const name = (material.name || "")
+        .trim()
+        .toLowerCase();
+
+    return interiorNames.has(name) ||
+        /dashboard|interior|steering|seat|carpet|headliner|wood|screen|speaker|belt|pedal|glass|windshield|window|mirror/.test(name);
+}
+
+        function isSteeringPart(object) {
+
+            let current = object;
+
+            while (current && current !== suvModel) {
+
+                if (/steering[_\s-]?wheel/i.test(current.name || "")) {
+                    return true;
+                }
+
+                current = current.parent;
+            }
+
+            return false;
+        }
+
+        function setView(mode) {
+
+            if (!suvModel) return;
+
+            suvModel.traverse(object => {
+
+                if (!object.isMesh) return;
+
+                const steeringPart = isSteeringPart(object);
+
+                const materials = Array.isArray(object.material)
+                    ? object.material
+                    : [object.material];
+
+                materials.forEach(material => {
+
+                    const visibleInterior =
+                        isInteriorMaterial(material) ||
+                        steeringPart;
+
+                    if (mode === "all") {
+
+                        material.transparent =
+                            material.userData.originalTransparent;
+
+                        material.opacity =
+                            material.userData.originalOpacity;
+
+                        material.depthWrite =
+                            material.userData.originalDepthWrite;
+
+                    } else {
+
+                        const show = visibleInterior;
+
+                        material.transparent = !show;
+                        material.opacity = show ? 1 : 0;
+                        material.depthWrite = show;
+                    }
+
+                });
+
+                object.visible = true;
+
+            });
+
+            status.textContent = mode === "all"
+                ? "Full SUV model visible. Rotate and zoom to inspect."
+                : "Interior inspection mode. Checking available cabin components.";
+
+        }
+
+        function resetCamera() {
+
+            if (!suvModel) return;
+
+            const box = new THREE.Box3().setFromObject(suvModel);
+            const size = box.getSize(new THREE.Vector3());
+            const center = box.getCenter(new THREE.Vector3());
+
+            camera.position.set(
+                center.x + size.x * 1.5,
+                center.y + size.y * 0.7,
+                center.z + size.z * 1.8
+            );
+
+            controls.target.copy(center);
+            controls.update();
+        }
+        // ======================================
+// FIRST-PERSON DRIVER COCKPIT CAMERA
+// ======================================
+
+let driverCameraActive = false;
+
+
+function activateDriverCamera() {
+
+    if (!suvModel) return;
+
+    suvModel.updateMatrixWorld(true);
+
+    // Get SUV dimensions.
+    const box = new THREE.Box3().setFromObject(suvModel);
+
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+
+    // Find steering wheel.
+    let steeringWheel = null;
+
+    suvModel.traverse(object => {
+        if (
+            !steeringWheel &&
+            /steering[_\s-]?wheel/i.test(object.name || "")
+        ) {
+            steeringWheel = object;
+        }
+    });
+
+    if (!steeringWheel) {
+        console.error("Steering wheel not found.");
+        status.textContent = "Steering wheel not found.";
+        return;
+    }
+
+    const wheelBox = new THREE.Box3()
+        .setFromObject(steeringWheel);
+
+    const wheelCenter = wheelBox.getCenter(
+        new THREE.Vector3()
+    );
+
+    
+    // --------------------------------
+    // CENTRAL CABIN CAMERA
+    // --------------------------------
+
+    const cameraX = center.x;
+
+    // Keep camera centrally positioned between front seats.
+    const cameraY = box.min.y + size.y * 0.64;
+
+    // Keep camera near the centre of the cabin.
+    const cameraZ = center.z - size.z * 0.12;
+
+    camera.position.set(
+        cameraX,
+        cameraY,
+        cameraZ
+    );
+
+    // --------------------------------
+    // FORWARD AND SLIGHTLY UPWARD VIEW
+    // --------------------------------
+
+    const targetX =
+        center.x + (wheelCenter.x - center.x) * 0.30;
+
+    const lookTarget = new THREE.Vector3(
+        targetX,
+        cameraY + size.y * 0.06,
+        cameraZ + size.z * 3.0
+    );
+
+    camera.lookAt(lookTarget);
+
+    // Wider field of view for road detection.
+    camera.fov = 75;
+    camera.updateProjectionMatrix();
+
+    // --------------------------------
+    // DRIVER CAMERA MODE
+    // --------------------------------
+
+    controls.enabled = false;
+    driverCameraActive = true;
+
+    setView("interior");
+
+    // Reapply camera position and direction.
+    camera.position.set(
+        cameraX,
+        cameraY,
+        cameraZ
+    );
+
+    camera.lookAt(lookTarget);
+    console.log("CAMERA POSITION:", camera.position.toArray());
+console.log("CAMERA TARGET:", lookTarget.toArray());
+console.log("CAMERA DIRECTION:", camera.getWorldDirection(new THREE.Vector3()).toArray());
+
+    status.textContent =
+        "Driver cockpit: steering, dashboard and road view active.";
+
+    console.log("Camera position:", camera.position);
+    console.log("Steering wheel:", wheelCenter);
+    console.log("Camera target:", lookTarget);
+
+}
+
+
+        // Load the actual SUV model.
+        const loader = new GLTFLoader();
+
+        loader.load(
+            "./models/luxury-suv.glb",
+
+            function (gltf) {
+
+                suvModel = gltf.scene;
+
+                // Normalize model size.
+                const originalBox = new THREE.Box3()
+                    .setFromObject(suvModel);
+
+                const originalSize =
+                    originalBox.getSize(new THREE.Vector3());
+
+                const maxDimension = Math.max(
+                    originalSize.x,
+                    originalSize.y,
+                    originalSize.z
+                );
+
+                const scale = 5 / maxDimension;
+                suvModel.scale.setScalar(scale);
+
+                // Center the model.
+                const scaledBox = new THREE.Box3()
+                    .setFromObject(suvModel);
+
+                const center =
+                    scaledBox.getCenter(new THREE.Vector3());
+
+                suvModel.position.x -= center.x;
+                suvModel.position.z -= center.z;
+                suvModel.position.y -= scaledBox.min.y;
+
+                // Keep the model orientation unchanged initially.
+                scene.add(suvModel);
+
+                const names = new Set();
+                const objects = [];
+
+                suvModel.traverse(object => {
+
+                    if (object.name) {
+                        objects.push(object.name);
+                    }
+
+                    if (!object.isMesh) return;
+
+                    // Clone materials so this viewer can safely
+                    // change their appearance.
+                    const original = Array.isArray(object.material)
+                        ? object.material
+                        : [object.material];
+
+                    const cloned = original.map(material => {
+
+                        const copy = material.clone();
+
+                        copy.userData.originalOpacity =
+                            copy.opacity;
+
+                        copy.userData.originalTransparent =
+                            copy.transparent;
+
+                        copy.userData.originalDepthWrite =
+                            copy.depthWrite;
+
+                        names.add(copy.name || "Unnamed");
+
+                        return copy;
+                    });
+
+                    object.material = Array.isArray(object.material)
+                        ? cloned
+                        : cloned[0];
+
+                    object.castShadow = true;
+                    object.receiveShadow = true;
+
+                });
+
+                // Keep a list of material names for debugging.
+                console.log(
+                    "SUV MATERIALS:",
+                    [...names]
+                );
+
+                console.log(
+                    "SUV OBJECT NAMES:",
+                    objects
+                );
+
+                resetCamera();
+                setView("all");
+
+                status.textContent =
+                    "SUV loaded successfully. Select INTERIOR INSPECTION.";
+
+                console.log("SUV GLB loaded successfully.");
+
+            },
+
+            function (event) {
+
+                if (event.total > 0) {
+
+                    const percent = Math.round(
+                        event.loaded / event.total * 100
+                    );
+
+                    status.textContent =
+                        "Loading SUV: " + percent + "%";
+                }
+            },
+
+            function (error) {
+
+                console.error(
+                    "SUV MODEL LOADING ERROR:",
+                    error
+                );
+
+                status.textContent =
+                    "Could not load SUV. Check the model path and Console.";
+            }
+        );
+
+        
+// FULL SUV BUTTON
+document.getElementById("allBtn")
+    .addEventListener("click", () => {
+
+        driverCameraActive = false;
+        controls.enabled = true;
+
+        setView("all");
+        resetCamera();
+
+    });
+
+
+// INTERIOR INSPECTION BUTTON
+document.getElementById("interiorBtn")
+    .addEventListener("click", () => {
+
+        driverCameraActive = false;
+        controls.enabled = true;
+
+        setView("interior");
+        resetCamera();
+
+    });
+
+
+// RESET CAMERA BUTTON
+document.getElementById("resetBtn")
+    .addEventListener("click", () => {
+
+        driverCameraActive = false;
+        controls.enabled = true;
+
+        resetCamera();
+
+    });
+
+
+// DRIVER COCKPIT BUTTON
+document.getElementById("driverBtn")
+    .addEventListener("click", activateDriverCamera);
+
+        function animate() {
+
+            requestAnimationFrame(animate);
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        window.addEventListener("resize", () => {
+
+            camera.aspect =
+                window.innerWidth / window.innerHeight;
+
+            camera.updateProjectionMatrix();
+
+            renderer.setSize(
+                window.innerWidth,
+                window.innerHeight
+            );
+        });
+
+    </script>
+
+</body>
+</html>
